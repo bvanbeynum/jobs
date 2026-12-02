@@ -210,7 +210,7 @@ def saveEventsBatch(eventsList, depth=0):
 	if statusCode >= 400:
 		# If the server timed out or failed to process the request, and the batch is large enough,
 		# split the batch in half and recursively retry to bypass gateway timeout limits.
-		if len(eventsList) > 10 and (statusCode == 504 or "timeout" in responseText.lower() or statusCode == 502):
+		if len(eventsList) > 1 and (statusCode == 504 or "timeout" in responseText.lower() or statusCode == 502):
 			midIndex = len(eventsList) // 2
 			firstHalf = eventsList[:midIndex]
 			secondHalf = eventsList[midIndex:]
@@ -610,6 +610,7 @@ logMessage(f"	Deleted { deletedEvents } events")
 
 eventsProcessed = 0
 eventBatchSize = 50
+maxMatchesPerPost = 2000
 eventIds = []
 modifiedTimespanDays = -2
 
@@ -638,6 +639,7 @@ for eventOffset in range(0, len(allEventsRows), eventBatchSize):
 		matchesByEvent[matchRow.EventID].append(matchRow)
 		
 	eventsPayload = []
+	payloadMatchCount = 0
 	for eventRow in eventsRows:
 		matchesList = []
 		eventMatches = matchesByEvent.get(eventRow.SqlID, [])
@@ -712,13 +714,29 @@ for eventOffset in range(0, len(allEventsRows), eventBatchSize):
 			"modified": formatDate(eventRow.Modified),
 			"matches": matchesList
 		}
+
+		eventMatchCount = len(matchesList)
+		if eventsPayload and (len(eventsPayload) >= eventBatchSize or payloadMatchCount + eventMatchCount > maxMatchesPerPost):
+			saveEventsBatch(eventsPayload)
+			eventsProcessed += len(eventsPayload)
+			logMessage(f"	{ eventsProcessed } events processed")
+			eventsPayload = []
+			payloadMatchCount = 0
+
 		eventsPayload.append(eventSave)
-		
-	# Post current batch to the bulk save endpoint using retry/split logic
-	saveEventsBatch(eventsPayload)
-			
-	eventsProcessed += len(sqlIds)
-	logMessage(f"	{ eventsProcessed } events processed")
+		payloadMatchCount += eventMatchCount
+
+		if len(eventsPayload) >= eventBatchSize or payloadMatchCount >= maxMatchesPerPost:
+			saveEventsBatch(eventsPayload)
+			eventsProcessed += len(eventsPayload)
+			logMessage(f"	{ eventsProcessed } events processed")
+			eventsPayload = []
+			payloadMatchCount = 0
+
+	if eventsPayload:
+		saveEventsBatch(eventsPayload)
+		eventsProcessed += len(eventsPayload)
+		logMessage(f"	{ eventsProcessed } events processed")
 
 logMessage(f"	Total { eventsProcessed } events processed")
 
