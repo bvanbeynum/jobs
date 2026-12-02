@@ -610,19 +610,15 @@ logMessage(f"	Deleted { deletedEvents } events")
 
 eventsProcessed = 0
 eventBatchSize = 50
-eventOffset = 0
 eventIds = []
 modifiedTimespanDays = -2
 
 logMessage(f"	Load events to mill")
-while True:
+cur.execute(sql["EventsLoad"], (seasonStartDate, modifiedTimespanDays))
+allEventsRows = cur.fetchall()
 
-	# Load a batch of events directly from SQL to minimize peak memory usage
-	cur.execute(sql["EventsLoad"], (seasonStartDate, modifiedTimespanDays, eventOffset, eventBatchSize))
-	eventsRows = cur.fetchall()
-	
-	if not eventsRows:
-		break # No more events to sync
+for eventOffset in range(0, len(allEventsRows), eventBatchSize):
+	eventsRows = allEventsRows[eventOffset:eventOffset + eventBatchSize]
 
 	sqlIds = [eventRow.SqlID for eventRow in eventsRows]
 	eventIds.extend(sqlIds)
@@ -723,7 +719,6 @@ while True:
 			
 	eventsProcessed += len(sqlIds)
 	logMessage(f"	{ eventsProcessed } events processed")
-	eventOffset += eventBatchSize
 
 logMessage(f"	Total { eventsProcessed } events processed")
 
