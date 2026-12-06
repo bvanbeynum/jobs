@@ -338,7 +338,10 @@ while currentDate <= endDate:
 											else:
 												wrestler = athlete1Actions
 												actionType = action["topEventParticipantEntry"]["entryTypeId"].lower() if action["topEventParticipantEntry"] is not None and action["topEventParticipantEntry"]["entryTypeId"] is not None else None
-												
+
+											if actionType is None:
+												continue
+											
 											if "takedown" in actionType:
 												wrestler["takedowns"] += 1
 											elif "escape" in actionType:
