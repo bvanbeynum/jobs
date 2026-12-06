@@ -334,10 +334,10 @@ while currentDate <= endDate:
 											actionType = None
 											if action["bottomEventParticipantEntry"] is not None and action["bottomEventParticipantEntry"].get("entryTypeId") is not None:
 												wrestler = athlete2Actions
-												actionType = action["bottomEventParticipantEntry"]["entryTypeId"].lower()
+												actionType = action["bottomEventParticipantEntry"]["entryTypeId"].lower() if action["bottomEventParticipantEntry"] is not None and action["bottomEventParticipantEntry"]["entryTypeId"] is not None else None
 											else:
 												wrestler = athlete1Actions
-												actionType = action["topEventParticipantEntry"]["entryTypeId"].lower()
+												actionType = action["topEventParticipantEntry"]["entryTypeId"].lower() if action["topEventParticipantEntry"] is not None and action["topEventParticipantEntry"]["entryTypeId"] is not None else None
 												
 											if "takedown" in actionType:
 												wrestler["takedowns"] += 1
